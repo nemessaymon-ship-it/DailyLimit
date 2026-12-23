@@ -1,0 +1,40 @@
+{
+  "name": "daily-limit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Дневник питания",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.22",
+    "semver": "7.8.6",
+    "tar": "8.2.0"
+  },
+  "build": {
+    "extraMetadata": {
+      "desktopName": "daily-limit"
+    },
+    "appId": "ru.daily-limit.app",
+    "productName": "Дневник питания",
+    "artifactName": "DailyLimit-${version}-${arch}.${ext}",
+    "files": [
+      "Index.html",
+      "main.cjs",
+      "package.json",
+      "assets/icon.png"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility",
+      "icon": "assets/icon.png",
+      "syncDesktopName": true
+    }
+  }
+}
