@@ -5,17 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Дневник">
   <meta name="theme-color" content="#f7f8fa">
+  <link rel="icon" href="data:,">
   <title>Дневник питания</title>
-  <link rel="preconnect" href="https://googleapis.com">
-  <link rel="preconnect" href="https://gstatic.com" crossorigin>
-  <link href="https://googleapis.com" rel="stylesheet">
-  <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root {
       --bg: #f7f8fa;
-      --card: #ffffff;
+      --card: #fff;
       --card-muted: #f0f2f5;
       --border: #dcdfe5;
       --text: #0a0a0a;
@@ -35,186 +31,627 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
       padding: 16px 16px 80px;
       -webkit-tap-highlight-color: transparent;
     }
-
+    button, input, textarea { font: inherit; }
     .container { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-
-    /* Header */
     .header { display: flex; align-items: center; justify-content: space-between; }
-    .header h1 { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .header h1 { display: flex; align-items: center; gap: 8px; font-size: 22px; }
     .icon-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border);
-      background: var(--card); display: flex; align-items: center; justify-content: center;
-      cursor: pointer; color: var(--text-muted); transition: 0.15s;
+      width: 38px; height: 38px; border: 1px solid var(--border); border-radius: 50%;
+      background: var(--card); color: var(--text-muted); cursor: pointer;
     }
     .icon-btn:hover { background: var(--card-muted); color: var(--text); }
-
-    /* Cards */
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px;
-    }
-
-    /* Mode & Macros Summary */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
     .mode-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--bg); font-size: 13px; font-weight: 500; cursor: pointer;
-      color: var(--text-muted); transition: 0.15s; display: inline-flex; align-items: center; gap: 4px;
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px;
+      border: 1px solid var(--border); border-radius: 999px; background: var(--bg);
+      color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer;
     }
-    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
     .macros-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-    @media (max-width: 520px) { .macros-grid { grid-template-columns: repeat(3, 1fr); } }
-    .macro-box {
-      background: var(--bg); border-radius: var(--radius-sm); padding: 8px 10px;
-      border: 1px solid var(--border);
-    }
-    .macro-label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
-    .macro-val { font-size: 15px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .macro-rem { font-size: 11px; color: var(--success); font-variant-numeric: tabular-nums; }
+    .macro-box { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+    .macro-label { color: var(--text-muted); font-size: 11px; font-weight: 500; }
+    .macro-val { margin-top: 2px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .macro-rem { color: var(--success); font-size: 11px; font-variant-numeric: tabular-nums; }
     .macro-rem.over { color: var(--error); }
-
-    /* Form */
     .form-grid { display: flex; flex-direction: column; gap: 14px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 5px; }
+    .field label { display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 12px; font-weight: 500; }
     input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="password"], textarea {
       width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-      background: var(--bg); font-family: inherit; font-size: 14px; color: var(--text);
+      background: var(--bg); color: var(--text); font-size: 14px;
     }
+    textarea { min-height: 64px; resize: vertical; }
     input:focus, textarea:focus { outline: none; border-color: var(--primary); background: #fff; }
-
-    /* Photo & AI Box */
     .photo-box {
-      border: 1.5px dashed var(--border); border-radius: var(--radius-sm); padding: 12px;
-      background: var(--bg); display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 10px; padding: 12px;
+      border: 1.5px dashed var(--border); border-radius: var(--radius-sm); background: var(--bg);
     }
-    .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .photo-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .btn {
-      padding: 9px 14px; border-radius: var(--radius-sm); border: none; font-family: inherit;
-      font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center;
-      justify-content: center; gap: 6px; transition: 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border: none; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 500; cursor: pointer;
     }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: var(--card-muted); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary { border: 1px solid var(--border); background: var(--card-muted); color: var(--text); }
     .btn-secondary:hover { background: #e1e3e8; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .preview-wrap { position: relative; display: none; align-items: center; gap: 12px; }
+    .btn:disabled { cursor: not-allowed; opacity: 0.6; }
+    .preview-wrap { display: none; align-items: center; gap: 12px; }
     .preview-wrap.visible { display: flex; }
-    .preview-img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
-    .ai-status { font-size: 13px; color: var(--text-muted); }
-
-    /* Quick tags */
+    .preview-img { width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 8px; object-fit: cover; }
+    .ai-status { color: var(--text-muted); font-size: 13px; }
     .tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .tag-btn {
-      font-size: 12px; padding: 4px 9px; border-radius: 6px; background: var(--card-muted);
-      border: 1px solid var(--border); cursor: pointer; color: var(--text);
+      padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--card-muted); color: var(--text); font-size: 12px; cursor: pointer;
     }
     .tag-btn:hover { background: #e1e3e8; }
-
-    /* Macro inputs row */
+    .tag-btn.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
     .macro-inputs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-    @media (max-width: 520px) { .macro-inputs { grid-template-columns: repeat(3, 1fr); } }
-    .macro-inputs input { text-align: center; padding: 7px 4px; font-variant-numeric: tabular-nums; }
-
-    /* Bristol Scale */
+    .macro-inputs input { padding: 7px 4px; text-align: center; font-variant-numeric: tabular-nums; }
     .bristol-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
     .bristol-btn {
-      padding: 8px 0; border-radius: var(--radius-sm); border: 1px solid var(--border);
-      background: var(--bg); font-weight: 700; font-size: 14px; cursor: pointer; text-align: center;
+      padding: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--bg); font-size: 14px; font-weight: 700; text-align: center; cursor: pointer;
     }
-    .bristol-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .bristol-desc { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
-
-    /* Symptoms sliders */
+    .bristol-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .bristol-desc { margin-top: 6px; color: var(--text-muted); font-size: 12px; }
     .sliders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
-    @media (max-width: 480px) { .sliders-grid { grid-template-columns: 1fr; } }
     .slider-row { display: flex; flex-direction: column; gap: 3px; }
     .slider-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; }
     input[type="range"] { width: 100%; accent-color: var(--primary); }
-
-    /* Table & History */
-    .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+    th { padding: 8px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-weight: 500; text-align: left; white-space: nowrap; }
     td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--card-muted); }
-
-    /* Modal */
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--card-muted); font-size: 11px; font-weight: 500; }
+    .delete-btn { border: none; background: transparent; color: var(--error); cursor: pointer; }
+    .empty { padding: 20px 8px; color: var(--text-muted); text-align: center; }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none;
-      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+      position: fixed; inset: 0; z-index: 100; display: none; align-items: center;
+      justify-content: center; padding: 16px; background: rgba(0,0,0,0.45);
     }
     .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff; border-radius: var(--radius); max-width: 440px; width: 100%;
-      padding: 20px; display: flex; flex-direction: column; gap: 14px;
-    }
-    .switch-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .modal { display: flex; width: 100%; max-width: 440px; flex-direction: column; gap: 14px; padding: 20px; border-radius: var(--radius); background: #fff; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
     .hidden { display: none !important; }
-    .material-icons { font-size: 18px; }
+    @media (max-width: 520px) {
+      .macros-grid, .macro-inputs { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .sliders-grid { grid-template-columns: 1fr; }
+      .row-2 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
+  <main class="container">
+    <header class="header">
+      <h1><span aria-hidden="true">🍽️</span> Дневник питания</h1>
+      <button class="icon-btn" id="openSettings" title="Настройки" aria-label="Настройки">⚙</button>
+    </header>
 
-<div class="container">
-  <!-- Header -->
-  <div class="header">
-    <h1><span class="material-icons" style="color:var(--primary);font-size:26px;">restaurant_menu</span> Дневник питания</h1>
-    <button class="icon-btn" id="openSettings" title="Настройки"><span class="material-icons">settings</span></button>
-  </div>
-
-  <!-- Daily Targets & Totals -->
-  <div class="card">
-    <div class="mode-bar" id="modeBar">
-      <button class="chip active" data-mode="work_train">Работа + Тренировка (3000)</button>
-      <button class="chip" data-mode="single">Работа / Тренировка (2550)</button>
-      <button class="chip" data-mode="rest">Выходной (2100)</button>
-    </div>
-    <div class="macros-grid" id="dailySummary"></div>
-  </div>
-
-  <!-- Add Entry Form -->
-  <div class="card">
-    <div class="form-grid">
-      <!-- Meal Type -->
-      <div class="mode-bar" id="mealTypeBar" style="margin-bottom:0;">
-        <button type="button" class="chip active" data-meal="Завтрак">Завтрак</button>
-        <button type="button" class="chip" data-meal="Обед">Обед</button>
-        <button type="button" class="chip" data-meal="Ужин">Ужин</button>
-        <button type="button" class="chip" data-meal="Перекус">Перекус</button>
+    <section class="card">
+      <div class="mode-bar" id="modeBar">
+        <button type="button" class="chip active" data-mode="work_train">Работа + Тренировка (3000)</button>
+        <button type="button" class="chip" data-mode="single">Работа / Тренировка (2550)</button>
+        <button type="button" class="chip" data-mode="rest">Выходной (2100)</button>
       </div>
+      <div class="macros-grid" id="dailySummary"></div>
+    </section>
 
-      <!-- Date & Time -->
+    <section class="card">
+      <form class="form-grid" id="entryForm">
+        <div class="mode-bar" id="mealTypeBar" style="margin-bottom:0">
+          <button type="button" class="chip active" data-meal="Завтрак">Завтрак</button>
+          <button type="button" class="chip" data-meal="Обед">Обед</button>
+          <button type="button" class="chip" data-meal="Ужин">Ужин</button>
+          <button type="button" class="chip" data-meal="Перекус">Перекус</button>
+        </div>
+
+        <div class="row-2">
+          <div class="field"><label for="entryDate">Дата</label><input type="date" id="entryDate" required></div>
+          <div class="field"><label for="entryTime">Время</label><input type="time" id="entryTime" required></div>
+        </div>
+
+        <div class="photo-box">
+          <div class="photo-actions">
+            <button type="button" class="btn btn-secondary" id="photoButton">📷 Фото блюда</button>
+            <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+            <button type="button" class="btn btn-secondary btn-sm" id="clearPhoto" hidden>Убрать фото</button>
+          </div>
+          <div class="preview-wrap" id="previewWrap">
+            <img class="preview-img" id="previewImg" alt="Предпросмотр блюда">
+            <div class="ai-status" id="aiStatus">Фото сохранится вместе с записью</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="foodName">Блюдо</label>
+          <input type="text" id="foodName" placeholder="Например: овсянка с бананом" required>
+          <div class="tags-wrap" id="quickTags">
+            <button type="button" class="tag-btn" data-tag="Овсянка">Овсянка</button>
+            <button type="button" class="tag-btn" data-tag="Курица">Курица</button>
+            <button type="button" class="tag-btn" data-tag="Рис">Рис</button>
+            <button type="button" class="tag-btn" data-tag="Яйца">Яйца</button>
+            <button type="button" class="tag-btn" data-tag="Йогурт">Йогурт</button>
+            <button type="button" class="tag-btn" data-tag="Овощи">Овощи</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="field"><label>КБЖУ</label></div>
+          <div class="macro-inputs">
+            <input type="number" id="calories" min="0" step="1" placeholder="Ккал" aria-label="Калории">
+            <input type="number" id="protein" min="0" step="0.1" placeholder="Белки" aria-label="Белки">
+            <input type="number" id="fat" min="0" step="0.1" placeholder="Жиры" aria-label="Жиры">
+            <input type="number" id="carbs" min="0" step="0.1" placeholder="Углеводы" aria-label="Углеводы">
+            <input type="number" id="fiber" min="0" step="0.1" placeholder="Клетч." aria-label="Клетчатка">
+          </div>
+        </div>
+
+        <div>
+          <div class="field"><label>Шкала Бристоля</label></div>
+          <div class="bristol-grid" id="bristolGrid">
+            <button type="button" class="bristol-btn" data-bristol="1">1</button>
+            <button type="button" class="bristol-btn" data-bristol="2">2</button>
+            <button type="button" class="bristol-btn" data-bristol="3">3</button>
+            <button type="button" class="bristol-btn" data-bristol="4">4</button>
+            <button type="button" class="bristol-btn" data-bristol="5">5</button>
+            <button type="button" class="bristol-btn" data-bristol="6">6</button>
+            <button type="button" class="bristol-btn" data-bristol="7">7</button>
+          </div>
+          <div class="bristol-desc" id="bristolDesc">Не выбрано</div>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="slider-row">
+            <div class="slider-head"><span>Вздутие</span><span id="bloatingValue">0</span></div>
+            <input type="range" id="bloating" min="0" max="10" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Боли</span><span id="painValue">0</span></div>
+            <input type="range" id="pain" min="0" max="10" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Усталость</span><span id="fatigueValue">0</span></div>
+            <input type="range" id="fatigue" min="0" max="10" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Аппетит</span><span id="appetiteValue">5</span></div>
+            <input type="range" id="appetite" min="0" max="10" value="5">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="notes">Заметки</label>
+          <textarea id="notes" placeholder="Самочувствие, продукты, особенности"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="saveButton">Добавить запись</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <strong>История</strong>
+        <button type="button" class="btn btn-secondary btn-sm" id="exportButton">Экспорт CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Дата</th><th>Приём</th><th>Блюдо</th><th>Ккал</th><th>Б/Ж/У</th><th>Бристоль</th><th></th></tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <h2 id="settingsTitle" style="font-size:18px">Настройки дневных норм</h2>
       <div class="row-2">
-        <div class="field">
-          <label>Дата</label>
-          <input type="date" id="entryDate">
-        </div>
-        <div class="field">
-          <label>Время</label>
-          <input type="time" id="entryTime">
-        </div>
+        <div class="field"><label for="targetCalories">Калории</label><input type="number" id="targetCalories" min="0"></div>
+        <div class="field"><label for="targetProtein">Белки</label><input type="number" id="targetProtein" min="0" step="0.1"></div>
+        <div class="field"><label for="targetFat">Жиры</label><input type="number" id="targetFat" min="0" step="0.1"></div>
+        <div class="field"><label for="targetCarbs">Углеводы</label><input type="number" id="targetCarbs" min="0" step="0.1"></div>
+        <div class="field"><label for="targetFiber">Клетчатка</label><input type="number" id="targetFiber" min="0" step="0.1"></div>
       </div>
+      <div class="switch-row">
+        <button type="button" class="btn btn-secondary" id="closeSettings">Отмена</button>
+        <button type="button" class="btn btn-primary" id="saveSettings">Сохранить</button>
+      </div>
+    </div>
+  </div>
 
-      <!-- Photo AI Recognition -->
-      <div class="photo-box">
-        <div class="photo-actions">
-          rows], { type: 'text/csv;charset=utf-8;' });
-const a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = diary_${new Date().toISOString().slice(0,10)}.csv;
-a.click();
-}
-init();
+  <script>
+    (() => {
+      const STORAGE_KEY = 'dailyLimitEntries';
+      const SETTINGS_KEY = 'dailyLimitSettings';
+      const modeDefaults = {
+        work_train: { calories: 3000, protein: 180, fat: 90, carbs: 330, fiber: 40 },
+        single: { calories: 2550, protein: 160, fat: 80, carbs: 290, fiber: 35 },
+        rest: { calories: 2100, protein: 150, fat: 70, carbs: 230, fiber: 30 }
+      };
+      const bristolDescriptions = {
+        1: 'Отдельные твёрдые комочки',
+        2: 'Грубая колбаска',
+        3: 'Колбаска с трещинами',
+        4: 'Гладкая мягкая колбаска',
+        5: 'Мягкие комочки',
+        6: 'Пушистые кусочки',
+        7: 'Вода без твёрдых частиц'
+      };
+
+      let entries = loadEntries();
+      let settings = loadSettings();
+      let activeMode = settings.mode || 'work_train';
+      let activeMeal = 'Завтрак';
+      let selectedBristol = '';
+      let photoData = '';
+
+      function loadEntries() {
+        try {
+          const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          return Array.isArray(data) ? data : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function loadSettings() {
+        try {
+          return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveEntries() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+          return true;
+        } catch (_) {
+          alert('Не удалось сохранить запись: недостаточно места в браузере.');
+          return false;
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          return true;
+        } catch (_) {
+          alert('Не удалось сохранить настройки: недостаточно места в браузере.');
+          return false;
+        }
+      }
+
+      function getTargets() {
+        return settings.targets || modeDefaults[activeMode];
+      }
+
+      function todayValue() {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+      }
+
+      function timeValue() {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function numberValue(id) {
+        const value = parseFloat(document.getElementById(id).value);
+        return Number.isFinite(value) ? value : 0;
+      }
+
+      function renderSummary() {
+        const date = document.getElementById('entryDate').value;
+        const totals = entries.filter(entry => entry.date === date).reduce((sum, entry) => ({
+          calories: sum.calories + entry.calories,
+          protein: sum.protein + entry.protein,
+          fat: sum.fat + entry.fat,
+          carbs: sum.carbs + entry.carbs,
+          fiber: sum.fiber + entry.fiber
+        }), { calories: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 });
+        const targets = getTargets();
+        const items = [
+          ['Ккал', totals.calories, targets.calories],
+          ['Белки', totals.protein, targets.protein],
+          ['Жиры', totals.fat, targets.fat],
+          ['Углеводы', totals.carbs, targets.carbs],
+          ['Клетч.', totals.fiber, targets.fiber]
+        ];
+
+        document.getElementById('dailySummary').innerHTML = items.map(([label, value, target]) => {
+          const remaining = target - value;
+          const formattedValue = label === 'Ккал' ? Math.round(value) : value.toFixed(1).replace('.0', '');
+          const formattedRemaining = label === 'Ккал' ? Math.round(Math.abs(remaining)) : Math.abs(remaining).toFixed(1).replace('.0', '');
+          return `<div class="macro-box">
+            <div class="macro-label">${label}</div>
+            <div class="macro-val">${formattedValue} / ${target}</div>
+            <div class="macro-rem${remaining < 0 ? ' over' : ''}">
+              ${remaining >= 0 ? `осталось ${formattedRemaining}` : `превышено ${formattedRemaining}`}
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderHistory() {
+        const body = document.getElementById('historyBody');
+        if (!entries.length) {
+          body.innerHTML = '<tr><td class="empty" colspan="7">Записей пока нет</td></tr>';
+          return;
+        }
+
+        const sorted = [...entries].sort((a, b) =>
+          `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)
+        );
+        body.innerHTML = sorted.map(entry => `
+          <tr>
+            <td>${escapeHtml(entry.date)}<br><span class="badge">${escapeHtml(entry.time)}</span></td>
+            <td>${escapeHtml(entry.meal)}</td>
+            <td>${escapeHtml(entry.name)}${entry.photo ? '<br><span class="badge">Фото</span>' : ''}</td>
+            <td>${Math.round(entry.calories)}</td>
+            <td>${entry.protein.toFixed(1).replace('.0', '')}/${entry.fat.toFixed(1).replace('.0', '')}/${entry.carbs.toFixed(1).replace('.0', '')}</td>
+            <td>${entry.bristol || '—'}</td>
+            <td><button type="button" class="delete-btn" data-delete="${entry.id}" title="Удалить" aria-label="Удалить запись">✕</button></td>
+          </tr>
+        `).join('');
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function resetForm() {
+        document.getElementById('foodName').value = '';
+        ['calories', 'protein', 'fat', 'carbs', 'fiber', 'notes'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        ['bloating', 'pain', 'fatigue'].forEach(id => document.getElementById(id).value = 0);
+        document.getElementById('appetite').value = 5;
+        document.querySelectorAll('.slider-row input').forEach(updateSliderLabel);
+        selectedBristol = '';
+        document.querySelectorAll('.bristol-btn').forEach(button => button.classList.remove('active'));
+        document.getElementById('bristolDesc').textContent = 'Не выбрано';
+        clearPhoto();
+      }
+
+      function updateSliderLabel(input) {
+        const valueId = `${input.id}Value`;
+        const label = document.getElementById(valueId);
+        if (label) label.textContent = input.value;
+      }
+
+      function clearPhoto() {
+        photoData = '';
+        document.getElementById('photoInput').value = '';
+        document.getElementById('previewImg').removeAttribute('src');
+        document.getElementById('previewWrap').classList.remove('visible');
+        document.getElementById('clearPhoto').hidden = true;
+      }
+
+      document.getElementById('modeBar').addEventListener('click', event => {
+        const button = event.target.closest('[data-mode]');
+        if (!button) return;
+        const previousMode = activeMode;
+        const previousSettings = JSON.parse(JSON.stringify(settings));
+        activeMode = button.dataset.mode;
+        settings.mode = activeMode;
+        document.querySelectorAll('#modeBar [data-mode]').forEach(item => item.classList.toggle('active', item === button));
+        if (!saveSettings()) {
+          activeMode = previousMode;
+          settings = previousSettings;
+          document.querySelectorAll('#modeBar [data-mode]').forEach(item =>
+            item.classList.toggle('active', item.dataset.mode === activeMode)
+          );
+          return;
+        }
+        renderSummary();
+      });
+
+      document.getElementById('mealTypeBar').addEventListener('click', event => {
+        const button = event.target.closest('[data-meal]');
+        if (!button) return;
+        activeMeal = button.dataset.meal;
+        document.querySelectorAll('#mealTypeBar [data-meal]').forEach(item => item.classList.toggle('active', item === button));
+      });
+
+      document.getElementById('entryDate').addEventListener('change', renderSummary);
+      document.querySelectorAll('.slider-row input').forEach(input => {
+        input.addEventListener('input', () => updateSliderLabel(input));
+        updateSliderLabel(input);
+      });
+
+      document.getElementById('quickTags').addEventListener('click', event => {
+        const button = event.target.closest('[data-tag]');
+        if (!button) return;
+        const input = document.getElementById('foodName');
+        const tag = button.dataset.tag;
+        input.value = input.value ? `${input.value}, ${tag}` : tag;
+        button.classList.add('active');
+        setTimeout(() => button.classList.remove('active'), 500);
+      });
+
+      document.getElementById('bristolGrid').addEventListener('click', event => {
+        const button = event.target.closest('[data-bristol]');
+        if (!button) return;
+        selectedBristol = button.dataset.bristol;
+        document.querySelectorAll('.bristol-btn').forEach(item => item.classList.toggle('active', item === button));
+        document.getElementById('bristolDesc').textContent = bristolDescriptions[selectedBristol];
+      });
+
+      document.getElementById('photoButton').addEventListener('click', () => {
+        document.getElementById('photoInput').click();
+      });
+
+      document.getElementById('photoInput').addEventListener('change', event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          alert('Выберите фото размером до 2 МБ.');
+          clearPhoto();
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          photoData = String(reader.result);
+          document.getElementById('previewImg').src = photoData;
+          document.getElementById('previewWrap').classList.add('visible');
+          document.getElementById('clearPhoto').hidden = false;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('clearPhoto').addEventListener('click', clearPhoto);
+
+      document.getElementById('entryForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const name = document.getElementById('foodName').value.trim();
+        if (!name) {
+          document.getElementById('foodName').focus();
+          return;
+        }
+
+        const entry = {
+          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          date: document.getElementById('entryDate').value,
+          time: document.getElementById('entryTime').value,
+          meal: activeMeal,
+          name,
+          calories: numberValue('calories'),
+          protein: numberValue('protein'),
+          fat: numberValue('fat'),
+          carbs: numberValue('carbs'),
+          fiber: numberValue('fiber'),
+          bristol: selectedBristol,
+          bloating: numberValue('bloating'),
+          pain: numberValue('pain'),
+          fatigue: numberValue('fatigue'),
+          appetite: numberValue('appetite'),
+          notes: document.getElementById('notes').value.trim(),
+          photo: photoData
+        };
+        const previousEntries = entries;
+        entries = [...entries, entry];
+        if (!saveEntries()) {
+          entries = previousEntries;
+          return;
+        }
+        resetForm();
+        renderSummary();
+        renderHistory();
+      });
+
+      document.getElementById('historyBody').addEventListener('click', event => {
+        const button = event.target.closest('[data-delete]');
+        if (!button) return;
+        const previousEntries = entries;
+        entries = entries.filter(entry => entry.id !== button.dataset.delete);
+        if (!saveEntries()) {
+          entries = previousEntries;
+          return;
+        }
+        renderSummary();
+        renderHistory();
+      });
+
+      document.getElementById('exportButton').addEventListener('click', () => {
+        if (!entries.length) return;
+        const headers = ['Дата', 'Время', 'Приём', 'Блюдо', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Клетчатка', 'Бристоль', 'Вздутие', 'Боли', 'Усталость', 'Аппетит', 'Заметки'];
+        const rows = entries.map(entry => [
+          entry.date, entry.time, entry.meal, entry.name, entry.calories, entry.protein,
+          entry.fat, entry.carbs, entry.fiber, entry.bristol, entry.bloating, entry.pain,
+          entry.fatigue, entry.appetite, entry.notes
+        ]);
+        const csv = [headers, ...rows].map(row =>
+          row.map(value => {
+            let text = String(value ?? '');
+            if (/^[=+\-@]/.test(text)) text = `'${text}`;
+            return `"${text.replaceAll('"', '""')}"`;
+          }).join(',')
+        ).join('\r\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `diary_${todayValue()}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+
+      const modal = document.getElementById('settingsModal');
+      document.getElementById('openSettings').addEventListener('click', () => {
+        const targets = getTargets();
+        document.getElementById('targetCalories').value = targets.calories;
+        document.getElementById('targetProtein').value = targets.protein;
+        document.getElementById('targetFat').value = targets.fat;
+        document.getElementById('targetCarbs').value = targets.carbs;
+        document.getElementById('targetFiber').value = targets.fiber;
+        modal.classList.add('open');
+      });
+      document.getElementById('closeSettings').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', event => {
+        if (event.target === modal) modal.classList.remove('open');
+      });
+      document.getElementById('saveSettings').addEventListener('click', () => {
+        const targetInputIds = ['targetCalories', 'targetProtein', 'targetFat', 'targetCarbs', 'targetFiber'];
+        const hasEmptyTarget = targetInputIds.some(id => document.getElementById(id).value.trim() === '');
+        const targets = {
+          calories: numberValue('targetCalories'),
+          protein: numberValue('targetProtein'),
+          fat: numberValue('targetFat'),
+          carbs: numberValue('targetCarbs'),
+          fiber: numberValue('targetFiber')
+        };
+        const invalid = hasEmptyTarget || Object.values(targets).some(value => !Number.isFinite(value) || value < 0);
+        if (invalid) {
+          alert('Введите неотрицательные числовые значения для всех целей.');
+          return;
+        }
+        const previousSettings = JSON.parse(JSON.stringify(settings));
+        settings.targets = targets;
+        if (!saveSettings()) {
+          settings = previousSettings;
+          return;
+        }
+        modal.classList.remove('open');
+        renderSummary();
+      });
+
+      function init() {
+        document.getElementById('entryDate').value = todayValue();
+        document.getElementById('entryTime').value = timeValue();
+        document.querySelectorAll('#modeBar [data-mode]').forEach(button => {
+          button.classList.toggle('active', button.dataset.mode === activeMode);
+        });
+        renderSummary();
+        renderHistory();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
