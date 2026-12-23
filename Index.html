@@ -125,6 +125,8 @@
     .modal-backdrop.open { display: flex; }
     .modal { display: flex; width: 100%; max-width: 440px; flex-direction: column; gap: 14px; padding: 20px; border-radius: var(--radius); background: #fff; }
     .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+    .tracking-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .tracking-toggle input { accent-color: var(--primary); }
     .hidden { display: none !important; }
     @media (max-width: 520px) {
       .macros-grid, .macro-inputs { grid-template-columns: repeat(3, 1fr); }
@@ -190,6 +192,11 @@
           </div>
         </div>
 
+        <label class="tracking-toggle">
+          <input type="checkbox" id="trackHealth">
+          Вести шкалу Бристоля и самочувствие
+        </label>
+
         <div>
           <div class="field"><label>КБЖУ</label></div>
           <div class="macro-inputs">
@@ -201,7 +208,7 @@
           </div>
         </div>
 
-        <div>
+        <div id="bristolSection">
           <div class="field"><label>Шкала Бристоля</label></div>
           <div class="bristol-grid" id="bristolGrid">
             <button type="button" class="bristol-btn" data-bristol="1">1</button>
@@ -215,7 +222,7 @@
           <div class="bristol-desc" id="bristolDesc">Не выбрано</div>
         </div>
 
-        <div class="sliders-grid">
+        <div class="sliders-grid" id="wellbeingSection">
           <div class="slider-row">
             <div class="slider-head"><span>Вздутие</span><span id="bloatingValue">0</span></div>
             <input type="range" id="bloating" min="0" max="10" value="0">
@@ -236,7 +243,7 @@
 
         <div class="field">
           <label for="notes">Заметки</label>
-          <textarea id="notes" placeholder="Самочувствие, продукты, особенности"></textarea>
+          <textarea id="notes" placeholder="Состав и обстоятельства"></textarea>
         </div>
 
         <button type="submit" class="btn btn-primary" id="saveButton">Добавить запись</button>
@@ -251,7 +258,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Дата</th><th>Приём</th><th>Блюдо</th><th>Ккал</th><th>Б/Ж/У</th><th>Бристоль</th><th></th></tr>
+            <tr><th>Дата</th><th>Приём</th><th>Блюдо</th><th>Ккал</th><th>Б/Ж/У</th><th id="bristolHeader">Бристоль</th><th></th></tr>
           </thead>
           <tbody id="historyBody"></tbody>
         </table>
@@ -393,8 +400,10 @@
 
       function renderHistory() {
         const body = document.getElementById('historyBody');
+        const trackHealth = settings.trackHealth !== false;
+        document.getElementById('bristolHeader').classList.toggle('hidden', !trackHealth);
         if (!entries.length) {
-          body.innerHTML = '<tr><td class="empty" colspan="7">Записей пока нет</td></tr>';
+          body.innerHTML = `<tr><td class="empty" colspan="${trackHealth ? 7 : 6}">Записей пока нет</td></tr>`;
           return;
         }
 
@@ -408,7 +417,7 @@
             <td>${escapeHtml(entry.name)}${entry.photo ? '<br><span class="badge">Фото</span>' : ''}</td>
             <td>${Math.round(entry.calories)}</td>
             <td>${entry.protein.toFixed(1).replace('.0', '')}/${entry.fat.toFixed(1).replace('.0', '')}/${entry.carbs.toFixed(1).replace('.0', '')}</td>
-            <td>${entry.bristol || '—'}</td>
+            ${trackHealth ? `<td>${entry.bristol || '—'}</td>` : ''}
             <td><button type="button" class="delete-btn" data-delete="${entry.id}" title="Удалить" aria-label="Удалить запись">✕</button></td>
           </tr>
         `).join('');
@@ -428,12 +437,14 @@
         ['calories', 'protein', 'fat', 'carbs', 'fiber', 'notes'].forEach(id => {
           document.getElementById(id).value = '';
         });
-        ['bloating', 'pain', 'fatigue'].forEach(id => document.getElementById(id).value = 0);
+        selectedBristol = '';
+        document.getElementById('bristolDesc').textContent = 'Не выбрано';
+        document.querySelectorAll('.bristol-btn').forEach(button => button.classList.remove('active'));
+        document.getElementById('bloating').value = 0;
+        document.getElementById('pain').value = 0;
+        document.getElementById('fatigue').value = 0;
         document.getElementById('appetite').value = 5;
         document.querySelectorAll('.slider-row input').forEach(updateSliderLabel);
-        selectedBristol = '';
-        document.querySelectorAll('.bristol-btn').forEach(button => button.classList.remove('active'));
-        document.getElementById('bristolDesc').textContent = 'Не выбрано';
         clearPhoto();
       }
 
@@ -501,6 +512,29 @@
         document.getElementById('bristolDesc').textContent = bristolDescriptions[selectedBristol];
       });
 
+      document.getElementById('trackHealth').addEventListener('change', event => {
+        const previousSettings = JSON.parse(JSON.stringify(settings));
+        settings.trackHealth = event.target.checked;
+        if (!saveSettings()) {
+          settings = previousSettings;
+          event.target.checked = settings.trackHealth !== false;
+          return;
+        }
+        if (!settings.trackHealth) {
+          selectedBristol = '';
+          document.getElementById('bristolDesc').textContent = 'Не выбрано';
+          document.querySelectorAll('.bristol-btn').forEach(button => button.classList.remove('active'));
+          document.getElementById('bloating').value = 0;
+          document.getElementById('pain').value = 0;
+          document.getElementById('fatigue').value = 0;
+          document.getElementById('appetite').value = 5;
+          document.querySelectorAll('.slider-row input').forEach(updateSliderLabel);
+        }
+        document.getElementById('bristolSection').classList.toggle('hidden', !settings.trackHealth);
+        document.getElementById('wellbeingSection').classList.toggle('hidden', !settings.trackHealth);
+        renderHistory();
+      });
+
       document.getElementById('photoButton').addEventListener('click', () => {
         document.getElementById('photoInput').click();
       });
@@ -544,11 +578,13 @@
           fat: numberValue('fat'),
           carbs: numberValue('carbs'),
           fiber: numberValue('fiber'),
-          bristol: selectedBristol,
-          bloating: numberValue('bloating'),
-          pain: numberValue('pain'),
-          fatigue: numberValue('fatigue'),
-          appetite: numberValue('appetite'),
+          ...(settings.trackHealth !== false ? {
+            bristol: selectedBristol,
+            bloating: numberValue('bloating'),
+            pain: numberValue('pain'),
+            fatigue: numberValue('fatigue'),
+            appetite: numberValue('appetite')
+          } : {}),
           notes: document.getElementById('notes').value.trim(),
           photo: photoData
         };
@@ -578,12 +614,19 @@
 
       document.getElementById('exportButton').addEventListener('click', () => {
         if (!entries.length) return;
-        const headers = ['Дата', 'Время', 'Приём', 'Блюдо', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Клетчатка', 'Бристоль', 'Вздутие', 'Боли', 'Усталость', 'Аппетит', 'Заметки'];
-        const rows = entries.map(entry => [
-          entry.date, entry.time, entry.meal, entry.name, entry.calories, entry.protein,
-          entry.fat, entry.carbs, entry.fiber, entry.bristol, entry.bloating, entry.pain,
-          entry.fatigue, entry.appetite, entry.notes
-        ]);
+        const trackHealth = settings.trackHealth !== false;
+        const headers = ['Дата', 'Время', 'Приём', 'Блюдо', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Клетчатка'];
+        if (trackHealth) headers.push('Бристоль', 'Вздутие', 'Боли', 'Усталость', 'Аппетит');
+        headers.push('Заметки');
+        const rows = entries.map(entry => {
+          const row = [
+            entry.date, entry.time, entry.meal, entry.name, entry.calories, entry.protein,
+            entry.fat, entry.carbs, entry.fiber
+          ];
+          if (trackHealth) row.push(entry.bristol, entry.bloating, entry.pain, entry.fatigue, entry.appetite);
+          row.push(entry.notes);
+          return row;
+        });
         const csv = [headers, ...rows].map(row =>
           row.map(value => {
             let text = String(value ?? '');
@@ -643,6 +686,10 @@
       function init() {
         document.getElementById('entryDate').value = todayValue();
         document.getElementById('entryTime').value = timeValue();
+        const trackHealth = settings.trackHealth !== false;
+        document.getElementById('trackHealth').checked = trackHealth;
+        document.getElementById('bristolSection').classList.toggle('hidden', !trackHealth);
+        document.getElementById('wellbeingSection').classList.toggle('hidden', !trackHealth);
         document.querySelectorAll('#modeBar [data-mode]').forEach(button => {
           button.classList.toggle('active', button.dataset.mode === activeMode);
         });
