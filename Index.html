@@ -97,6 +97,13 @@
     .preview-wrap.visible { display: flex; }
     .preview-img { width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 8px; object-fit: cover; }
     .ai-status { color: var(--text-muted); font-size: 13px; }
+    .nutrition-search-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+    .nutrition-results { display: none; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+    .nutrition-results.visible { display: block; }
+    .nutrition-result { display: block; width: 100%; padding: 9px 10px; border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+    .nutrition-result:last-child { border-bottom: none; }
+    .nutrition-result:hover { background: var(--primary-light); }
+    .nutrition-result small { display: block; margin-top: 2px; color: var(--text-muted); }
     .tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .tag-btn {
       padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px;
@@ -192,6 +199,12 @@
         <div class="field">
           <label for="foodName">Блюдо</label>
           <input type="text" id="foodName" placeholder="Например: овсянка с бананом" required>
+          <div class="nutrition-search-row">
+            <div class="field"><label for="portionGrams">Порция, г</label><input type="number" id="portionGrams" min="1" step="1" value="100"></div>
+            <button type="button" class="btn btn-secondary" id="nutritionSearch" style="align-self:end">Найти КБЖУ</button>
+          </div>
+          <div class="nutrition-results" id="nutritionResults"></div>
+          <div class="ai-status" id="nutritionStatus"></div>
           <div class="tags-wrap" id="quickTags">
             <button type="button" class="tag-btn" data-tag="Овсянка">Овсянка</button>
             <button type="button" class="tag-btn" data-tag="Курица">Курица</button>
@@ -297,6 +310,7 @@
     (() => {
       const STORAGE_KEY = 'dailyLimitEntries';
       const SETTINGS_KEY = 'dailyLimitSettings';
+      const NUTRITION_CACHE_KEY = 'dailyLimitNutritionCache';
       const modeDefaults = {
         work_train: { calories: 3000, protein: 180, fat: 90, carbs: 330, fiber: 40 },
         single: { calories: 2550, protein: 160, fat: 80, carbs: 290, fiber: 35 },
@@ -318,6 +332,8 @@
       let activeMeal = 'Завтрак';
       let selectedBristol = '';
       let photoData = '';
+      let nutritionPer100g = null;
+      let nutritionSource = '';
 
       function loadEntries() {
         try {
@@ -424,7 +440,7 @@
           <tr>
             <td>${escapeHtml(entry.date)}<br><span class="badge">${escapeHtml(entry.time)}</span></td>
             <td>${escapeHtml(entry.meal)}</td>
-            <td>${escapeHtml(entry.name)}${entry.photo ? '<br><span class="badge">Фото</span>' : ''}</td>
+            <td>${escapeHtml(entry.name)}${entry.portionGrams ? `<br><span class="badge">${entry.portionGrams} г</span>` : ''}${entry.nutritionSource ? `<br><span class="badge">КБЖУ: ${escapeHtml(entry.nutritionPer100g?.source || 'интернет')}</span>` : ''}${entry.photo ? '<br><span class="badge">Фото</span>' : ''}</td>
             <td>${Math.round(entry.calories)}</td>
             <td>${entry.protein.toFixed(1).replace('.0', '')}/${entry.fat.toFixed(1).replace('.0', '')}/${entry.carbs.toFixed(1).replace('.0', '')}</td>
             ${trackHealth ? `<td>${entry.bristol || '—'}</td>` : ''}
@@ -444,9 +460,15 @@
 
       function resetForm() {
         document.getElementById('foodName').value = '';
+        document.getElementById('portionGrams').value = '100';
         ['calories', 'protein', 'fat', 'carbs', 'fiber', 'notes'].forEach(id => {
           document.getElementById(id).value = '';
         });
+        nutritionPer100g = null;
+        nutritionSource = '';
+        document.getElementById('nutritionResults').classList.remove('visible');
+        document.getElementById('nutritionResults').innerHTML = '';
+        document.getElementById('nutritionStatus').textContent = '';
         selectedBristol = '';
         document.getElementById('bristolDesc').textContent = 'Не выбрано';
         document.querySelectorAll('.bristol-btn').forEach(button => button.classList.remove('active'));
@@ -470,6 +492,169 @@
         document.getElementById('previewImg').removeAttribute('src');
         document.getElementById('previewWrap').classList.remove('visible');
         document.getElementById('clearPhoto').hidden = true;
+      }
+
+      function nutritionCache() {
+        try {
+          return JSON.parse(localStorage.getItem(NUTRITION_CACHE_KEY)) || {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveNutritionCache(cache) {
+        try {
+          localStorage.setItem(NUTRITION_CACHE_KEY, JSON.stringify(cache));
+        } catch (_) {}
+      }
+
+      function nutrientNumber(nutrients, key) {
+        const value = parseFloat(nutrients?.[key]);
+        return Number.isFinite(value) && value >= 0 ? value : null;
+      }
+
+      function applyNutrition(product) {
+        nutritionPer100g = product;
+        nutritionSource = product.name;
+        document.getElementById('foodName').value = product.name;
+        document.getElementById('portionGrams').value = '100';
+        fillNutritionFields();
+        document.getElementById('nutritionStatus').textContent =
+          `${product.brand ? `${product.brand}: ` : ''}данные на 100 г · источник: ${product.source || 'Open Food Facts'}`;
+        document.getElementById('nutritionResults').classList.remove('visible');
+        document.getElementById('nutritionResults').innerHTML = '';
+      }
+
+      function fillNutritionFields() {
+        const grams = parseFloat(document.getElementById('portionGrams').value);
+        if (!nutritionPer100g || !Number.isFinite(grams) || grams <= 0) return;
+        const factor = grams / 100;
+        document.getElementById('calories').value = Math.round((nutritionPer100g.calories * factor) * 10) / 10;
+        document.getElementById('protein').value = Math.round((nutritionPer100g.protein * factor) * 10) / 10;
+        document.getElementById('fat').value = Math.round((nutritionPer100g.fat * factor) * 10) / 10;
+        document.getElementById('carbs').value = Math.round((nutritionPer100g.carbs * factor) * 10) / 10;
+        document.getElementById('fiber').value = Math.round((nutritionPer100g.fiber * factor) * 10) / 10;
+      }
+
+      async function searchNutrition(query, allowSelection = true) {
+        const name = query.trim();
+        if (!name) return null;
+        const cacheKey = name.toLocaleLowerCase();
+        const cache = nutritionCache();
+        let products = cache[cacheKey];
+
+        if (!Array.isArray(products)) {
+          const status = document.getElementById('nutritionStatus');
+          status.textContent = 'Поиск КБЖУ в интернете...';
+          document.getElementById('nutritionSearch').disabled = true;
+          try {
+            const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
+            url.searchParams.set('search_terms', name);
+            url.searchParams.set('search_simple', '1');
+            url.searchParams.set('action', 'process');
+            url.searchParams.set('json', '1');
+            url.searchParams.set('page_size', '8');
+            url.searchParams.set('lc', 'ru');
+            url.searchParams.set('cc', 'ru');
+            url.searchParams.set('fields', 'product_name,brands,nutriments');
+            const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (response.ok) {
+              try {
+                const data = await response.json();
+                products = (data.products || []).map(product => {
+                  const nutrients = product.nutriments || {};
+                  const calories = nutrientNumber(nutrients, 'energy-kcal_100g');
+                  const protein = nutrientNumber(nutrients, 'proteins_100g');
+                  const fat = nutrientNumber(nutrients, 'fat_100g');
+                  const carbs = nutrientNumber(nutrients, 'carbohydrates_100g');
+                  const fiber = nutrientNumber(nutrients, 'fiber_100g');
+                  const productName = String(product.product_name || '').trim();
+                  if (!productName || calories === null || protein === null || fat === null || carbs === null) return null;
+                  return {
+                    name: productName,
+                    brand: String(product.brands || '').trim(),
+                    calories,
+                    protein,
+                    fat,
+                    carbs,
+                    fiber: fiber ?? 0,
+                    source: 'Open Food Facts'
+                  };
+                }).filter(Boolean);
+              } catch (_) {
+                products = [];
+              }
+            }
+            if (!products.length) {
+              const usdaUrl = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
+              usdaUrl.searchParams.set('api_key', 'DEMO_KEY');
+              usdaUrl.searchParams.set('query', name);
+              usdaUrl.searchParams.set('pageSize', '8');
+              usdaUrl.searchParams.set('dataType', 'Foundation,SR Legacy');
+              const usdaResponse = await fetch(usdaUrl, { headers: { 'Accept': 'application/json' } });
+              if (usdaResponse.ok) {
+                try {
+                  const data = await usdaResponse.json();
+                  products = (data.foods || []).map(food => {
+                    const nutrients = food.foodNutrients || [];
+                    const findNutrient = names => {
+                      const nutrient = nutrients.find(item => names.includes(String(item.nutrientName || '').toLowerCase()));
+                      const value = parseFloat(nutrient?.value);
+                      return Number.isFinite(value) && value >= 0 ? value : null;
+                    };
+                    const calories = findNutrient(['energy']);
+                    const protein = findNutrient(['protein']);
+                    const fat = findNutrient(['total lipid (fat)']);
+                    const carbs = findNutrient(['carbohydrate, by difference']);
+                    const fiber = findNutrient(['fiber, total dietary']);
+                    const productName = String(food.description || '').trim();
+                    if (!productName || calories === null || protein === null || fat === null || carbs === null) return null;
+                    return {
+                      name: productName,
+                      brand: String(food.brandOwner || '').trim(),
+                      calories,
+                      protein,
+                      fat,
+                      carbs,
+                      fiber: fiber ?? 0,
+                      source: 'USDA'
+                    };
+                  }).filter(Boolean);
+                } catch (_) {}
+              }
+            }
+            cache[cacheKey] = products;
+            saveNutritionCache(cache);
+          } catch (_) {
+            status.textContent = 'Не удалось найти КБЖУ. Проверьте интернет-соединение.';
+            document.getElementById('nutritionSearch').disabled = false;
+            return null;
+          } finally {
+            document.getElementById('nutritionSearch').disabled = false;
+          }
+        }
+
+        if (!products.length) {
+          document.getElementById('nutritionStatus').textContent = 'Товар не найден. Можно ввести КБЖУ вручную.';
+          return null;
+        }
+
+        if (!allowSelection) {
+          applyNutrition(products[0]);
+          return products[0];
+        }
+
+        const results = document.getElementById('nutritionResults');
+        results.innerHTML = products.map((product, index) => `
+          <button type="button" class="nutrition-result" data-nutrition-index="${index}">
+            ${escapeHtml(product.brand ? `${product.name} · ${product.brand}` : product.name)}
+            <small>${Math.round(product.calories)} ккал; Б ${product.protein} · Ж ${product.fat} · У ${product.carbs} на 100 г</small>
+          </button>
+        `).join('');
+        results.classList.add('visible');
+        document.getElementById('nutritionStatus').textContent = `Найдено вариантов: ${products.length}. Выберите один.`;
+        results._nutritionProducts = products;
+        return products[0];
       }
 
       document.getElementById('modeBar').addEventListener('click', event => {
@@ -569,12 +754,40 @@
 
       document.getElementById('clearPhoto').addEventListener('click', clearPhoto);
 
-      document.getElementById('entryForm').addEventListener('submit', event => {
+      document.getElementById('nutritionSearch').addEventListener('click', () => {
+        searchNutrition(document.getElementById('foodName').value, true);
+      });
+
+      document.getElementById('nutritionResults').addEventListener('click', event => {
+        const button = event.target.closest('[data-nutrition-index]');
+        if (!button) return;
+        const results = document.getElementById('nutritionResults');
+        const products = results._nutritionProducts || [];
+        const product = products[Number(button.dataset.nutritionIndex)];
+        if (product) applyNutrition(product);
+      });
+
+      document.getElementById('portionGrams').addEventListener('input', fillNutritionFields);
+
+      document.getElementById('foodName').addEventListener('input', () => {
+        nutritionPer100g = null;
+        nutritionSource = '';
+        document.getElementById('nutritionResults').classList.remove('visible');
+        document.getElementById('nutritionStatus').textContent = '';
+      });
+
+      document.getElementById('entryForm').addEventListener('submit', async event => {
         event.preventDefault();
         const name = document.getElementById('foodName').value.trim();
         if (!name) {
           document.getElementById('foodName').focus();
           return;
+        }
+        const hasManualMacros = ['calories', 'protein', 'fat', 'carbs', 'fiber'].some(
+          id => parseFloat(document.getElementById(id).value) > 0
+        );
+        if (!hasManualMacros && !nutritionPer100g) {
+          await searchNutrition(name, false);
         }
 
         const entry = {
@@ -583,6 +796,9 @@
           time: document.getElementById('entryTime').value,
           meal: activeMeal,
           name,
+          portionGrams: parseFloat(document.getElementById('portionGrams').value) || 100,
+          nutritionSource: nutritionSource,
+          nutritionPer100g,
           calories: numberValue('calories'),
           protein: numberValue('protein'),
           fat: numberValue('fat'),
@@ -625,13 +841,13 @@
       document.getElementById('exportButton').addEventListener('click', () => {
         if (!entries.length) return;
         const trackHealth = settings.trackHealth !== false;
-        const headers = ['Дата', 'Время', 'Приём', 'Блюдо', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Клетчатка'];
+        const headers = ['Дата', 'Время', 'Приём', 'Блюдо', 'Порция, г', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Клетчатка', 'Источник КБЖУ'];
         if (trackHealth) headers.push('Бристоль', 'Вздутие', 'Боли', 'Усталость', 'Аппетит');
         headers.push('Заметки');
         const rows = entries.map(entry => {
           const row = [
-            entry.date, entry.time, entry.meal, entry.name, entry.calories, entry.protein,
-            entry.fat, entry.carbs, entry.fiber
+            entry.date, entry.time, entry.meal, entry.name, entry.portionGrams || '', entry.calories, entry.protein,
+            entry.fat, entry.carbs, entry.fiber, entry.nutritionPer100g?.source || ''
           ];
           if (trackHealth) row.push(entry.bristol, entry.bloating, entry.pain, entry.fatigue, entry.appetite);
           row.push(entry.notes);
